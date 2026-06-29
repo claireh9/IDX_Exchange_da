@@ -1,0 +1,21 @@
+# Ignore raw and output data files
+*.csv
+csv/
+outputs/
+data/
+
+# Ignore Mac system files
+.DS_Store
+
+# Ignore Python cache files
+__pycache__/
+*.pyc
+
+# Ignore Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Optional: ignore PyCharm project settings
+.idea/
+
+venv/
+.venv/
