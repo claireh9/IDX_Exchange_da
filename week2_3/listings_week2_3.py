@@ -93,3 +93,15 @@ for col in numeric_fields:
     plt.ylabel(col)
     plt.savefig(os.path.join(graphFolder, f"{col}_boxplot.png"))
     plt.close()
+
+
+#drop columns with more than 90% missing values
+cols_to_drop = high_missing.index.tolist()
+
+listings_filtered = listings.drop(columns=cols_to_drop)
+
+filteredPath = os.path.join(outputFolder, "listings_filtered.csv")
+listings_filtered.to_csv(filteredPath, index=False)
+
+print("Dropped columns:")
+print(cols_to_drop)
