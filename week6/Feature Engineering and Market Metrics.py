@@ -1,6 +1,8 @@
 import pandas as pd
 import os
 import numpy as np
+import geopandas as gpd
+
 
 # folders
 baseFolder = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -105,6 +107,73 @@ listings["ListPricePerSqFt"] = np.where(
     listings["ListPrice"] / listings["LivingArea"],
     np.nan)
 
+
+schoolDistricts = gpd.read_file("school_districts.geojson")
+print("\nSchool district file loaded:")
+print(schoolDistricts.columns)
+print("School district rows:", len(schoolDistricts))
+schoolDistricts = schoolDistricts.to_crs("EPSG:4326")
+
+def addSchoolDistrict(df, schoolDistricts):
+
+    dfGeo = df.dropna(
+        subset=["Latitude", "Longitude"]
+    ).copy()
+
+    dfGeo = gpd.GeoDataFrame(
+        dfGeo,
+        geometry=gpd.points_from_xy(
+            dfGeo["Longitude"],
+            dfGeo["Latitude"]
+        ),
+        crs="EPSG:4326"
+    )
+
+    dfGeo = gpd.sjoin(
+        dfGeo,
+        schoolDistricts[["DistrictName", "geometry"]],
+        how="left",
+        predicate="within"
+    )
+
+    df["SchoolDistrict"] = pd.Series(dtype="string")
+
+    df.loc[
+        dfGeo.index,
+        "SchoolDistrict"
+    ] = dfGeo["DistrictName"].values
+
+    return df
+
+# Add school district to both datasets
+sold = addSchoolDistrict(sold, schoolDistricts)
+
+listings = addSchoolDistrict( listings,schoolDistricts)
+
+
+print("\nSold school district:")
+print(sold["SchoolDistrict"].value_counts(dropna=False).head())
+
+
+print("\nListings school district:")
+print(listings["SchoolDistrict"].value_counts(dropna=False).head())
+
+schoolSummary = sold.groupby(
+    "SchoolDistrict",
+    dropna=False).agg(
+    homes_sold=("ClosePrice", "count"),
+    median_close_price=("ClosePrice", "median"),
+    median_price_per_sqft=("PricePerSqFt", "median"),
+    avg_days_on_market=("DaysOnMarket", "mean")
+).reset_index()
+
+schoolSummary = schoolSummary.sort_values(
+    "homes_sold",
+    ascending=False)
+
+
+print(schoolSummary.head(10))
+
 # Sample output table to ensure columns are correctly populated
 sampleColumns = [
     "CloseDate",
@@ -118,7 +187,8 @@ sampleColumns = [
     "DaysOnMarket",
     "YrMo",
     "ListingToContractDays",
-    "ContractToCloseDays"
+    "ContractToCloseDays",
+    "SchoolDistrict"
 ]
 
 sampleColumns = [col for col in sampleColumns if col in sold.columns]
@@ -136,7 +206,8 @@ metrics = [
     "Month",
     "YrMo",
     "ListingToContractDays",
-    "ContractToCloseDays"
+    "ContractToCloseDays",
+    "SchoolDistrict"
 ]
 
 for metric in metrics:
@@ -207,23 +278,23 @@ print("\nListing Office / Buyer Office Summary:")
 print(officeSummary.head(10))
 
 
-sold.to_csv(
-    os.path.join(outputFolder, "sold_week6_metrics.csv"),
-    index=False
-)
+#saving all of the updated datasets and summaries
+sold.to_csv(os.path.join(outputFolder, "sold_week6_metrics.csv"),
+    index=False)
+
+
+listings.to_csv(os.path.join(outputFolder, "listings_week6_metrics.csv"),
+    index=False)
 
 # Save summary tables
-propertySummary.to_csv(
-    os.path.join(outputFolder, "property_summary_week6.csv"),
-    index=False
-)
+propertySummary.to_csv(os.path.join(outputFolder, "property_summary_week6.csv"),
+    index=False)
 
-locationSummary.to_csv(
-    os.path.join(outputFolder, "location_summary_week6.csv"),
-    index=False
-)
+locationSummary.to_csv( os.path.join(outputFolder, "location_summary_week6.csv"),
+    index=False)
 
-officeSummary.to_csv(
-    os.path.join(outputFolder, "office_summary_week6.csv"),
-    index=False
-)
+officeSummary.to_csv(os.path.join(outputFolder, "office_summary_week6.csv"),
+    index=False)
+
+schoolSummary.to_csv(os.path.join(outputFolder, "school_summary_week6.csv"),
+    index=False)
